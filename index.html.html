@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diário de Viagens — Controle de Gastos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root{
+  --ink:#14213D;
+  --petrol:#1B4B4F;
+  --petrol-light:#24666B;
+  --brass:#B8863B;
+  --brass-light:#D4A85F;
+  --paper:#F7F5F0;
+  --paper-dark:#EDE9DF;
+  --slate:#5B6470;
+  --clay:#B4432D;
+  --green:#3A7D5C;
+  --line:#D8D2C2;
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+
+body{
+  font-family:'Inter', sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  min-height:100vh;
+  padding:32px 20px 80px;
+}
+
+.wrap{max-width:1000px; margin:0 auto;}
+
+/* ---------- HEADER ---------- */
+.masthead{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  flex-wrap:wrap;
+  gap:16px;
+  border-bottom:3px solid var(--ink);
+  padding-bottom:18px;
+  margin-bottom:28px;
+}
+.masthead h1{
+  font-family:'Fraunces', serif;
+  font-weight:700;
+  font-size:clamp(28px, 4vw, 42px);
+  letter-spacing:-0.01em;
+}
+.masthead .kicker{
+  font-family:'JetBrains Mono', monospace;
+  font-size:11px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--brass);
+  font-weight:700;
+  margin-bottom:6px;
+}
+.masthead .sub{color:var(--slate); font-size:14px; margin-top:4px;}
+.btn-primary{
+  background:var(--petrol);
+  color:var(--paper);
+  border:none;
+  font-family:'Inter', sans-serif;
+  font-weight:600;
+  font-size:14px;
+  padding:13px 22px;
+  border-radius:3px;
+  cursor:pointer;
+  transition:background .15s ease, transform .15s ease;
+  white-space:nowrap;
+}
+.btn-primary:hover{background:var(--petrol-light);}
+.btn-primary:active{transform:scale(0.98);}
+.btn-primary:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{
+  outline:2px solid var(--brass); outline-offset:2px;
+}
+
+/* ---------- STAT TILES ---------- */
+.stats{
+  display:grid;
+  grid-template-columns:repeat(4, 1fr);
+  gap:1px;
+  background:var(--line);
+  border:1px solid var(--line);
+  margin-bottom:36px;
+}
+.stat{
+  background:var(--paper);
+  padding:18px 16px;
+}
+.stat .label{
+  font-family:'JetBrains Mono', monospace;
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:0.1em;
+  color:var(--slate);
+  margin-bottom:8px;
+}
+.stat .value{
+  font-family:'Fraunces', serif;
+  font-size:26px;
+  font-weight:600;
+}
+.stat.warn .value{color:var(--clay);}
+.stat.ok .value{color:var(--green);}
+
+@media (max-width:640px){
+  .stats{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ---------- SECTION LABEL ---------- */
+.section-label{
+  font-family:'JetBrains Mono', monospace;
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:0.14em;
+  color:var(--slate);
+  margin:0 0 14px 2px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.section-label::after{
+  content:'';
+  flex:1;
+  height:1px;
+  background:var(--line);
+}
+
+/* ---------- EMPTY STATE ---------- */
+.empty{
+  border:1.5px dashed var(--line);
+  border-radius:4px;
+  padding:50px 20px;
+  text-align:center;
+  color:var(--slate);
+}
+.empty p{font-size:14px; margin-top:6px;}
+.empty .big{font-family:'Fraunces', serif; font-size:20px; color:var(--ink); margin-bottom:4px;}
+
+/* ---------- BOARDING PASS TRIP CARD ---------- */
+.trips-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));
+  gap:20px;
+  margin-bottom:40px;
+}
+.pass{
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:6px;
+  cursor:pointer;
+  position:relative;
+  overflow:hidden;
+  transition:box-shadow .18s ease, transform .18s ease;
+  display:flex;
+}
+.pass:hover{box-shadow:0 8px 24px rgba(20,33,61,0.12); transform:translateY(-2px);}
+.pass-main{
+  flex:1;
+  padding:18px 16px;
+  min-width:0;
+}
+.pass-main .dest{
+  font-family:'Fraunces', serif;
+  font-weight:600;
+  font-size:20px;
+  color:var(--ink);
+  margin-bottom:2px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.pass-main .nome{
+  font-size:12.5px;
+  color:var(--slate);
+  margin-bottom:14px;
+}
+.pass-main .dates{
+  font-family:'JetBrains Mono', monospace;
+  font-size:11px;
+  color:var(--petrol);
+  margin-bottom:12px;
+  letter-spacing:0.02em;
+}
+.bar-track{
+  height:6px;
+  background:var(--paper-dark);
+  border-radius:3px;
+  overflow:hidden;
+  margin-bottom:6px;
+}
+.bar-fill{height:100%; background:var(--green); transition:width .3s ease;}
+.bar-fill.over{background:var(--clay);}
+.pass-main .amounts{
+  display:flex;
+  justify-content:space-between;
+  font-family:'JetBrains Mono', monospace;
+  font-size:11.5px;
+  color:var(--slate);
+}
+.pass-main .amounts b{color:var(--ink); font-weight:700;}
+
+.pass-stub{
+  width:86px;
+  flex-shrink:0;
+  background:var(--petrol);
+  color:var(--paper);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  position:relative;
+  border-left:2px dashed rgba(247,245,240,0.35);
+}
+.pass-stub::before, .pass-stub::after{
+  content:'';
+  position:absolute;
+  left:-7px;
+  width:14px; height:14px;
+  background:var(--paper);
+  border-radius:50%;
+}
+.pass-stub::before{top:-7px;}
+.pass-stub::after{bottom:-7px;}
+.pass-stub .status{
+  font-family:'JetBrains Mono', monospace;
+  font-size:9.5px;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  writing-mode:vertical-rl;
+  transform:rotate(180deg);
+  font-weight:700;
+  color:var(--brass-light);
+}
+.pass-stub .n{
+  font-family:'Fraunces', serif;
+  font-size:22px;
+  font-weight:700;
+}
+.pass-stub .n-label{
+  font-size:9px;
+  color:rgba(247,245,240,0.65);
+  text-transform:uppercase;
+  letter-spacing:0.08em;
+}
+
+/* ---------- FORMS / MODAL ---------- */
+.overlay{
+  position:fixed; inset:0;
+  background:rgba(20,33,61,0.55);
+  display:flex; align-items:flex-start; justify-content:center;
+  padding:40px 16px;
+  overflow-y:auto;
+  z-index:50;
+}
+.modal{
+  background:#fff;
+  width:100%; max-width:520px;
+  border-radius:6px;
+  padding:28px 26px 26px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.3);
+}
+.modal h2{
+  font-family:'Fraunces', serif;
+  font-size:22px;
+  margin-bottom:4px;
+}
+.modal .modal-sub{font-size:13px; color:var(--slate); margin-bottom:20px;}
+.field{margin-bottom:14px;}
+.field label{
+  display:block;
+  font-size:12px;
+  font-weight:600;
+  color:var(--ink);
+  margin-bottom:6px;
+}
+.field input, .field select, .field textarea{
+  width:100%;
+  border:1px solid var(--line);
+  border-radius:3px;
+  padding:10px 11px;
+  font-family:'Inter', sans-serif;
+  font-size:14px;
+  background:var(--paper);
+  color:var(--ink);
+}
+.field textarea{resize:vertical; min-height:60px;}
+.row2{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.modal-actions{display:flex; gap:10px; margin-top:22px; justify-content:flex-end;}
+.btn-ghost{
+  background:none; border:1px solid var(--line); color:var(--slate);
+  font-family:'Inter'; font-weight:600; font-size:14px;
+  padding:11px 18px; border-radius:3px; cursor:pointer;
+}
+.btn-ghost:hover{border-color:var(--slate); color:var(--ink);}
+
+/* ---------- DETAIL VIEW ---------- */
+.back-link{
+  display:inline-flex; align-items:center; gap:6px;
+  font-family:'JetBrains Mono', monospace;
+  font-size:12px; color:var(--petrol);
+  background:none; border:none; cursor:pointer;
+  margin-bottom:20px; padding:0;
+}
+.back-link:hover{text-decoration:underline;}
+
+.trip-header{
+  display:flex; justify-content:space-between; align-items:flex-start;
+  flex-wrap:wrap; gap:16px;
+  margin-bottom:24px;
+}
+.trip-header h2{font-family:'Fraunces', serif; font-size:30px; font-weight:600;}
+.trip-header .meta{font-size:13.5px; color:var(--slate); margin-top:6px; line-height:1.6;}
+.trip-header .meta b{color:var(--ink);}
+
+.budget-panel{
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:20px;
+  margin-bottom:28px;
+  background:#fff;
+}
+.budget-panel .top-row{display:flex; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;}
+.budget-panel .top-row .figs{font-family:'JetBrains Mono', monospace; font-size:14px;}
+.budget-panel .top-row .figs .spent{font-weight:700; font-size:17px;}
+.budget-panel .top-row .pct{
+  font-family:'JetBrains Mono', monospace; font-size:13px; font-weight:700;
+}
+.budget-track{height:10px; background:var(--paper-dark); border-radius:5px; overflow:hidden; margin-bottom:16px;}
+.budget-track .fill{height:100%; background:var(--green); transition:width .3s ease;}
+.budget-track .fill.over{background:var(--clay);}
+
+.cat-breakdown{display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:14px; margin-top:16px;}
+.cat-item .cat-label{font-size:11px; color:var(--slate); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;}
+.cat-item .cat-val{font-family:'JetBrains Mono', monospace; font-weight:700; font-size:14px; margin-bottom:5px;}
+.cat-track{height:4px; background:var(--paper-dark); border-radius:2px; overflow:hidden;}
+.cat-track .f{height:100%; background:var(--brass);}
+
+.expenses-table{width:100%; border-collapse:collapse; margin-bottom:20px; background:#fff;}
+.expenses-table thead th{
+  text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em;
+  color:var(--slate); font-weight:600; padding:10px 12px; border-bottom:2px solid var(--ink);
+}
+.expenses-table tbody td{
+  padding:12px; font-size:13.5px; border-bottom:1px solid var(--line); vertical-align:top;
+}
+.expenses-table tbody tr:hover{background:var(--paper);}
+.expenses-table .val-cell{font-family:'JetBrains Mono', monospace; font-weight:600; text-align:right; white-space:nowrap;}
+.cat-tag{
+  display:inline-block; font-size:11px; font-weight:600; padding:3px 8px; border-radius:20px;
+  background:var(--paper-dark); color:var(--petrol);
+}
+.tag-colaborador{background:rgba(184,134,59,0.15); color:var(--brass);}
+.tag-empresa{background:rgba(27,75,79,0.12); color:var(--petrol);}
+.del-x{background:none; border:none; color:var(--slate); cursor:pointer; font-size:15px; padding:2px 6px;}
+.del-x:hover{color:var(--clay);}
+
+.add-expense-bar{
+  display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap;
+}
+
+.toolbar{display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; justify-content:space-between; align-items:center;}
+.toolbar-actions{display:flex; gap:10px;}
+
+.footer-note{
+  text-align:center; font-size:11.5px; color:var(--slate); margin-top:50px;
+  font-family:'JetBrains Mono', monospace;
+}
+
+/* ---------- CLOSURE PANEL ---------- */
+.closure-panel{
+  border:2px solid var(--ink);
+  border-radius:6px;
+  padding:20px;
+  margin-bottom:28px;
+  background:#fff;
+}
+.closure-panel .closure-title{
+  font-family:'Fraunces', serif; font-weight:600; font-size:16px; margin-bottom:14px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.closure-rows{display:grid; grid-template-columns:1fr 1fr; gap:14px 24px; margin-bottom:16px;}
+.closure-row .cl-label{font-size:11.5px; color:var(--slate); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:3px;}
+.closure-row .cl-val{font-family:'JetBrains Mono', monospace; font-weight:700; font-size:15px;}
+.closure-result{
+  padding:14px 16px; border-radius:4px; font-weight:700; font-size:14.5px;
+  display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.closure-result.devolver{background:rgba(180,67,45,0.1); color:var(--clay);}
+.closure-result.ressarcir{background:rgba(58,125,92,0.1); color:var(--green);}
+.closure-result.zerado{background:var(--paper-dark); color:var(--slate);}
+.edit-link{background:none; border:none; color:var(--petrol); font-size:11.5px; text-decoration:underline; cursor:pointer; font-family:'Inter';}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+/* ==================== CONFIGURAÇÃO DO SUPABASE ==================== */
+/* Cole aqui a URL do seu projeto e a chave "anon public", encontradas em:
+   Supabase → seu projeto → Project Settings → API */
+const SUPABASE_URL = 'https://oambzgaskwnhxtecytja.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hbWJ6Z2Fza3duaHh0ZWN5dGphIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMzMjY1ODQsImV4cCI6MjA5ODkwMjU4NH0.6VozlDk77vI-N3wivIcw3T2GfDpZ1bJMr4CLOktu-bE';
+/* ==================================================================== */
+
+const isConfigured = !SUPABASE_URL.includes('COLE_') && !SUPABASE_ANON_KEY.includes('COLE_');
+const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+let state = { trips: [], expenses: [] };
+let view = { mode: 'list', tripId: null };
+let loaded = false;
+
+const CATEGORIES = ['Transporte','Hospedagem','Alimentação','Combustível/Pedágio','Outros'];
+
+function fmt(n){
+  return (n||0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+}
+function fmtDate(d){
+  if(!d) return '—';
+  const [y,m,day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function tripFromRow(r){
+  return { id:r.id, nome:r.nome, destino:r.destino, responsavel:r.responsavel, dataInicio:r.data_inicio, dataFim:r.data_fim, orcamento:Number(r.orcamento||0), adiantamento:Number(r.adiantamento||0), motivo:r.motivo };
+}
+function expenseFromRow(r){
+  return { id:r.id, tripId:r.trip_id, colaborador:r.colaborador, data:r.data, categoria:r.categoria, valor:Number(r.valor||0), pagador:r.pagador, descricao:r.descricao, formaPagamento:r.forma_pagamento, comprovanteUrl:r.comprovante_url, comprovantePath:r.comprovante_path, temComprovante: !!r.comprovante_url };
+}
+
+function renderSetupScreen(){
+  document.getElementById('app').innerHTML = `
+    <div style="max-width:640px; margin:60px auto; text-align:left;">
+      <div class="kicker" style="margin-bottom:8px;">Configuração necessária</div>
+      <h1 style="font-family:'Fraunces',serif; font-size:28px; margin-bottom:16px;">Conecte o Supabase</h1>
+      <p style="color:var(--slate); font-size:14px; line-height:1.7; margin-bottom:16px;">
+        Este sistema usa o Supabase para que todas as pessoas vejam os mesmos dados. Antes de usar, é preciso:
+      </p>
+      <ol style="color:var(--ink); font-size:14px; line-height:2; margin-bottom:20px; padding-left:20px;">
+        <li>Criar um projeto gratuito em <b>supabase.com</b></li>
+        <li>Rodar o script SQL de configuração (fornecido junto com este arquivo) no SQL Editor do projeto</li>
+        <li>Copiar a <b>Project URL</b> e a chave <b>anon public</b> em Project Settings → API</li>
+        <li>Colar essas duas informações no topo do código deste arquivo HTML, nas variáveis <code>SUPABASE_URL</code> e <code>SUPABASE_ANON_KEY</code></li>
+        <li>Salvar o arquivo e publicar novamente</li>
+      </ol>
+      <p style="color:var(--slate); font-size:13px;">Depois disso, esta tela some e o sistema aparece normalmente para todos que acessarem o link.</p>
+    </div>`;
+}
+
+async function loadData(){
+  if(!isConfigured){
+    renderSetupScreen();
+    return;
+  }
+  try{
+    const [tripsRes, expRes] = await Promise.all([
+      sb.from('trips').select('*').order('data_inicio', {ascending:false}),
+      sb.from('expenses').select('*')
+    ]);
+    if(tripsRes.error) throw tripsRes.error;
+    if(expRes.error) throw expRes.error;
+    state.trips = (tripsRes.data || []).map(tripFromRow);
+    state.expenses = (expRes.data || []).map(expenseFromRow);
+    loaded = true;
+    render();
+  }catch(e){
+    console.error('Erro ao carregar dados do Supabase:', e);
+    document.getElementById('app').innerHTML = `
+      <div style="max-width:560px; margin:60px auto; text-align:center;">
+        <div class="empty">
+          <div class="big">Não foi possível conectar ao Supabase</div>
+          <p>${escapeHtml(e.message || 'Verifique a URL, a chave e se as tabelas foram criadas corretamente.')}</p>
+        </div>
+      </div>`;
+  }
+}
+
+/* saveData não é mais necessário: cada ação (salvar viagem, lançar despesa, etc.)
+   grava direto no Supabase no momento em que acontece. Mantida como no-op para
+   compatibilidade com chamadas existentes. */
+async function saveData(){}
+
+function tripExpenses(tripId){
+  return state.expenses.filter(e => e.tripId === tripId);
+}
+function tripSpent(tripId){
+  return tripExpenses(tripId).reduce((s,e) => s + Number(e.valor||0), 0);
+}
+
+function renderStats(){
+  const totalGasto = state.expenses.reduce((s,e)=>s+Number(e.valor||0),0);
+  const totalOrcado = state.trips.reduce((s,t)=>s+Number(t.orcamento||0),0);
+  const hoje = new Date().toISOString().slice(0,10);
+  const ativas = state.trips.filter(t => t.dataFim >= hoje).length;
+  const concluidas = state.trips.length - ativas;
+  const overBudget = totalGasto > totalOrcado && totalOrcado > 0;
+
+  return `
+  <div class="stats">
+    <div class="stat">
+      <div class="label">Total investido</div>
+      <div class="value">${fmt(totalGasto)}</div>
+    </div>
+    <div class="stat ${overBudget ? 'warn':'ok'}">
+      <div class="label">Orçado (todas viagens)</div>
+      <div class="value">${fmt(totalOrcado)}</div>
+    </div>
+    <div class="stat">
+      <div class="label">Viagens ativas</div>
+      <div class="value">${ativas}</div>
+    </div>
+    <div class="stat">
+      <div class="label">Viagens concluídas</div>
+      <div class="value">${concluidas}</div>
+    </div>
+  </div>`;
+}
+
+function renderTripCard(t){
+  const spent = tripSpent(t.id);
+  const budget = Number(t.orcamento||0);
+  const pct = budget > 0 ? Math.min(100, Math.round((spent/budget)*100)) : 0;
+  const over = budget > 0 && spent > budget;
+  const nExp = tripExpenses(t.id).length;
+  const hoje = new Date().toISOString().slice(0,10);
+  const status = t.dataFim < hoje ? 'CONCLUÍDA' : (t.dataInicio > hoje ? 'PROGRAMADA' : 'EM CURSO');
+
+  return `
+  <div class="pass" onclick="openTrip('${t.id}')">
+    <div class="pass-main">
+      <div class="dest">${escapeHtml(t.destino)}</div>
+      <div class="nome">${escapeHtml(t.nome)}${t.responsavel ? ' · ' + escapeHtml(t.responsavel) : ''}</div>
+      <div class="dates">${fmtDate(t.dataInicio)} → ${fmtDate(t.dataFim)}</div>
+      <div class="bar-track"><div class="bar-fill ${over?'over':''}" style="width:${pct}%"></div></div>
+      <div class="amounts"><span>Gasto: <b>${fmt(spent)}</b></span><span>Orç: ${fmt(budget)}</span></div>
+    </div>
+    <div class="pass-stub">
+      <div class="status">${status}</div>
+      <div class="n">${nExp}</div>
+      <div class="n-label">itens</div>
+    </div>
+  </div>`;
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s ?? '';
+  return d.innerHTML;
+}
+
+function renderListView(){
+  const trips = [...state.trips].sort((a,b) => (b.dataInicio||'').localeCompare(a.dataInicio||''));
+  return `
+  <div class="masthead">
+    <div>
+      <div class="kicker">Sistema de controle</div>
+      <h1>Diário de Viagens</h1>
+      <div class="sub">Registro e acompanhamento de gastos com viagens a trabalho</div>
+    </div>
+    <button class="btn-primary" onclick="openNewTripModal()">+ Nova viagem</button>
+  </div>
+  ${renderStats()}
+  <div class="section-label">Viagens registradas</div>
+  ${trips.length === 0 ? `
+    <div class="empty">
+      <div class="big">Nenhuma viagem registrada ainda</div>
+      <p>Clique em "Nova viagem" para começar a controlar os gastos.</p>
+    </div>
+  ` : `<div class="trips-grid">${trips.map(renderTripCard).join('')}</div>`}
+  <div class="footer-note">Dados compartilhados em tempo real via Supabase — visíveis para todos que acessam este link.</div>
+  `;
+}
+
+function renderCategoryBreakdown(tripId){
+  const exps = tripExpenses(tripId);
+  const total = exps.reduce((s,e)=>s+Number(e.valor||0),0);
+  const byCat = {};
+  CATEGORIES.forEach(c => byCat[c] = 0);
+  exps.forEach(e => { byCat[e.categoria] = (byCat[e.categoria]||0) + Number(e.valor||0); });
+  const active = Object.entries(byCat).filter(([,v]) => v > 0);
+  if(active.length === 0) return '';
+  return `
+  <div class="cat-breakdown">
+    ${active.map(([cat,val]) => `
+      <div class="cat-item">
+        <div class="cat-label">${escapeHtml(cat)}</div>
+        <div class="cat-val">${fmt(val)}</div>
+        <div class="cat-track"><div class="f" style="width:${total>0?Math.round((val/total)*100):0}%"></div></div>
+      </div>
+    `).join('')}
+  </div>`;
+}
+
+function renderDetailView(){
+  const t = state.trips.find(x => x.id === view.tripId);
+  if(!t){ view.mode = 'list'; return renderListView(); }
+  const exps = tripExpenses(t.id).sort((a,b) => (b.data||'').localeCompare(a.data||''));
+  const spent = tripSpent(t.id);
+  const budget = Number(t.orcamento||0);
+  const pct = budget > 0 ? Math.min(100, Math.round((spent/budget)*100)) : 0;
+  const over = budget > 0 && spent > budget;
+  const saldo = budget - spent;
+
+  const adiantamento = Number(t.adiantamento||0);
+  const gastoColaborador = exps.filter(e => e.pagador !== 'empresa').reduce((s,e) => s + Number(e.valor||0), 0);
+  const diff = adiantamento - gastoColaborador; // >0 colaborador deve devolver / <0 empresa deve ressarcir
+  let closureClass, closureText;
+  if(Math.abs(diff) < 0.005){
+    closureClass = 'zerado';
+    closureText = 'Contas fechadas — nada a devolver ou ressarcir.';
+  } else if(diff > 0){
+    closureClass = 'devolver';
+    closureText = `Colaborador deve devolver ${fmt(diff)} à empresa.`;
+  } else {
+    closureClass = 'ressarcir';
+    closureText = `Empresa deve ressarcir ${fmt(Math.abs(diff))} ao colaborador.`;
+  }
+
+  return `
+  <button class="back-link" onclick="backToList()">← Todas as viagens</button>
+  <div class="trip-header">
+    <div>
+      <h2>${escapeHtml(t.destino)}</h2>
+      <div class="meta">
+        <b>${escapeHtml(t.nome)}</b>${t.responsavel ? ' · Responsável: ' + escapeHtml(t.responsavel) : ''}<br>
+        ${fmtDate(t.dataInicio)} até ${fmtDate(t.dataFim)}${t.motivo ? ' · ' + escapeHtml(t.motivo) : ''}
+      </div>
+    </div>
+    <div class="toolbar-actions">
+      <button class="btn-ghost" onclick="exportTripCSV('${t.id}')">Exportar CSV</button>
+      <button class="btn-ghost" onclick="deleteTrip('${t.id}')" style="color:var(--clay); border-color:var(--clay);">Excluir viagem</button>
+    </div>
+  </div>
+
+  <div class="budget-panel">
+    <div class="top-row">
+      <div class="figs"><span class="spent">${fmt(spent)}</span> <span style="color:var(--slate)">de ${fmt(budget)} orçados (total geral da viagem)</span></div>
+      <div class="pct" style="color:${over ? 'var(--clay)' : 'var(--green)'}">${over ? 'Estourou o orçamento' : `${pct}% utilizado`}${budget>0 ? ` · saldo ${fmt(saldo)}` : ''}</div>
+    </div>
+    <div class="budget-track"><div class="fill ${over?'over':''}" style="width:${pct}%"></div></div>
+    ${renderCategoryBreakdown(t.id)}
+  </div>
+
+  <div class="closure-panel">
+    <div class="closure-title">
+      <span>Fechamento da viagem</span>
+      <button class="edit-link" onclick="editAdiantamento('${t.id}')">editar adiantamento</button>
+    </div>
+    <div class="closure-rows">
+      <div class="closure-row">
+        <div class="cl-label">Adiantamento recebido</div>
+        <div class="cl-val">${fmt(adiantamento)}</div>
+      </div>
+      <div class="closure-row">
+        <div class="cl-label">Gasto com recurso do colaborador</div>
+        <div class="cl-val">${fmt(gastoColaborador)}</div>
+      </div>
+    </div>
+    <div class="closure-result ${closureClass}">
+      <span>${closureText}</span>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="section-label" style="flex:1; margin-bottom:0;">Despesas lançadas</div>
+    <button class="btn-primary" onclick="openNewExpenseModal('${t.id}')">+ Lançar despesa</button>
+  </div>
+
+  ${exps.length === 0 ? `
+    <div class="empty">
+      <div class="big">Nenhuma despesa lançada</div>
+      <p>Clique em "Lançar despesa" para registrar o primeiro gasto desta viagem.</p>
+    </div>
+  ` : `
+  <table class="expenses-table">
+    <thead><tr><th>Data</th><th>Colaborador</th><th>Categoria</th><th>Descrição</th><th>Pago por</th><th style="text-align:right">Valor</th><th></th><th></th></tr></thead>
+    <tbody>
+      ${exps.map(e => `
+        <tr>
+          <td>${fmtDate(e.data)}</td>
+          <td>${escapeHtml(e.colaborador || '—')}</td>
+          <td><span class="cat-tag">${escapeHtml(e.categoria)}</span></td>
+          <td>${escapeHtml(e.descricao || '—')}${e.formaPagamento ? ' <span style="color:var(--slate); font-size:12px;">('+escapeHtml(e.formaPagamento)+')</span>' : ''}</td>
+          <td><span class="cat-tag ${e.pagador === 'empresa' ? 'tag-empresa' : 'tag-colaborador'}">${e.pagador === 'empresa' ? 'Empresa' : 'Colaborador'}</span></td>
+          <td class="val-cell">${fmt(e.valor)}</td>
+          <td>${e.temComprovante ? `<button class="del-x" style="color:var(--petrol);" onclick="viewComprovante('${e.comprovanteUrl}')" title="Ver comprovante">📎</button>` : ''}</td>
+          <td><button class="del-x" onclick="deleteExpense('${e.id}')" title="Excluir">✕</button></td>
+        </tr>
+      `).join('')}
+    </tbody>
+  </table>
+  `}
+  `;
+}
+
+function render(){
+  const app = document.getElementById('app');
+  if(!loaded){ app.innerHTML = '<div style="padding:60px; text-align:center; color:var(--slate);">Carregando...</div>'; return; }
+  app.innerHTML = view.mode === 'list' ? renderListView() : renderDetailView();
+}
+
+function openTrip(id){ view = {mode:'detail', tripId:id}; render(); }
+function backToList(){ view = {mode:'list', tripId:null}; render(); }
+
+/* ---------- MODALS ---------- */
+function openNewTripModal(){
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.id = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <h2>Nova viagem</h2>
+      <div class="modal-sub">Registre os dados básicos da viagem a trabalho</div>
+      <div class="field"><label>Nome da viagem / motivo curto</label><input id="f-nome" placeholder="Ex: Visita franqueado Rio Preto"></div>
+      <div class="field"><label>Destino</label><input id="f-destino" placeholder="Ex: São José do Rio Preto - SP"></div>
+      <div class="field"><label>Responsável</label><input id="f-responsavel" placeholder="Nome do colaborador"></div>
+      <div class="row2">
+        <div class="field"><label>Data de início</label><input id="f-inicio" type="date"></div>
+        <div class="field"><label>Data de término</label><input id="f-fim" type="date"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Orçamento previsto (R$)</label><input id="f-orcamento" type="number" step="0.01" min="0" placeholder="0,00"></div>
+        <div class="field"><label>Adiantamento recebido (R$)</label><input id="f-adiantamento" type="number" step="0.01" min="0" placeholder="0,00"></div>
+      </div>
+      <div class="field"><label>Observações / motivo detalhado</label><textarea id="f-motivo" placeholder="Opcional"></textarea></div>
+      <div class="modal-actions">
+        <button class="btn-ghost" onclick="closeModal()">Cancelar</button>
+        <button class="btn-primary" onclick="saveTrip()">Salvar viagem</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', (e) => { if(e.target === overlay) closeModal(); });
+}
+
+async function saveTrip(){
+  const nome = document.getElementById('f-nome').value.trim();
+  const destino = document.getElementById('f-destino').value.trim();
+  const responsavel = document.getElementById('f-responsavel').value.trim();
+  const dataInicio = document.getElementById('f-inicio').value;
+  const dataFim = document.getElementById('f-fim').value;
+  const orcamento = parseFloat(document.getElementById('f-orcamento').value) || 0;
+  const adiantamento = parseFloat(document.getElementById('f-adiantamento').value) || 0;
+  const motivo = document.getElementById('f-motivo').value.trim();
+
+  if(!nome || !destino || !dataInicio || !dataFim){
+    alert('Preencha nome, destino e as datas da viagem.');
+    return;
+  }
+
+  try{
+    const { data, error } = await sb.from('trips').insert({
+      nome, destino, responsavel, data_inicio: dataInicio, data_fim: dataFim, orcamento, adiantamento, motivo
+    }).select().single();
+    if(error) throw error;
+    state.trips.push(tripFromRow(data));
+    closeModal();
+    render();
+  }catch(e){
+    console.error(e);
+    alert('Não foi possível salvar a viagem: ' + (e.message || 'erro desconhecido'));
+  }
+}
+
+function openNewExpenseModal(tripId){
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.id = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <h2>Lançar despesa</h2>
+      <div class="modal-sub">Registre um gasto desta viagem</div>
+      <div class="field"><label>Colaborador</label><input id="e-colaborador" placeholder="Nome de quem realizou a despesa"></div>
+      <div class="row2">
+        <div class="field"><label>Data</label><input id="e-data" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+        <div class="field"><label>Categoria</label>
+          <select id="e-categoria">${CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="field"><label>Valor (R$)</label><input id="e-valor" type="number" step="0.01" min="0" placeholder="0,00"></div>
+      <div class="field"><label>Quem pagou</label>
+        <select id="e-pagador">
+          <option value="colaborador">Colaborador (recurso próprio / adiantamento)</option>
+          <option value="empresa">Empresa (cartão corporativo, já pago)</option>
+        </select>
+      </div>
+      <div class="field"><label>Descrição</label><input id="e-descricao" placeholder="Ex: Táxi aeroporto - hotel"></div>
+      <div class="field"><label>Forma de pagamento</label><input id="e-pagamento" placeholder="Ex: Pix, dinheiro, cartão corporativo"></div>
+      <div class="field">
+        <label>Comprovante / nota (foto ou imagem)</label>
+        <input id="e-comprovante" type="file" accept="image/*">
+        <div id="e-comprovante-preview" style="margin-top:8px;"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" onclick="closeModal()">Cancelar</button>
+        <button class="btn-primary" onclick="saveExpense('${tripId}')">Salvar despesa</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', (e) => { if(e.target === overlay) closeModal(); });
+  document.getElementById('e-comprovante').addEventListener('change', async (e) => {
+    const preview = document.getElementById('e-comprovante-preview');
+    const file = e.target.files[0];
+    if(!file){ preview.innerHTML = ''; return; }
+    preview.innerHTML = '<span style="font-size:12px; color:var(--slate);">Processando imagem...</span>';
+    try{
+      const dataUrl = await compressImage(file);
+      preview.innerHTML = `<img src="${dataUrl}" style="max-width:120px; max-height:120px; border-radius:4px; border:1px solid var(--line);">`;
+      preview.dataset.compressed = dataUrl;
+    }catch(err){
+      preview.innerHTML = '<span style="font-size:12px; color:var(--clay);">Não foi possível processar a imagem.</span>';
+    }
+  });
+}
+
+async function saveExpense(tripId){
+  const colaborador = document.getElementById('e-colaborador').value.trim();
+  const data = document.getElementById('e-data').value;
+  const categoria = document.getElementById('e-categoria').value;
+  const valor = parseFloat(document.getElementById('e-valor').value) || 0;
+  const pagador = document.getElementById('e-pagador').value;
+  const descricao = document.getElementById('e-descricao').value.trim();
+  const formaPagamento = document.getElementById('e-pagamento').value.trim();
+  const comprovantePreview = document.getElementById('e-comprovante-preview');
+  const comprovanteDataUrl = comprovantePreview ? comprovantePreview.dataset.compressed : null;
+
+  if(!data || valor <= 0){
+    alert('Preencha a data e um valor maior que zero.');
+    return;
+  }
+
+  try{
+    const { data: row, error } = await sb.from('expenses').insert({
+      trip_id: tripId, colaborador, data, categoria, valor, pagador, descricao, forma_pagamento: formaPagamento
+    }).select().single();
+    if(error) throw error;
+
+    let expense = expenseFromRow(row);
+
+    if(comprovanteDataUrl){
+      try{
+        const blob = dataURLtoBlob(comprovanteDataUrl);
+        const path = `${row.id}.jpg`;
+        const { error: upErr } = await sb.storage.from('comprovantes').upload(path, blob, { contentType:'image/jpeg', upsert:true });
+        if(upErr) throw upErr;
+        const { data: pub } = sb.storage.from('comprovantes').getPublicUrl(path);
+        await sb.from('expenses').update({ comprovante_url: pub.publicUrl, comprovante_path: path }).eq('id', row.id);
+        expense.comprovanteUrl = pub.publicUrl;
+        expense.comprovantePath = path;
+        expense.temComprovante = true;
+      }catch(upErr){
+        console.error('Erro ao enviar comprovante:', upErr);
+        alert('A despesa foi salva, mas não foi possível enviar o comprovante: ' + (upErr.message || 'erro desconhecido'));
+      }
+    }
+
+    state.expenses.push(expense);
+    closeModal();
+    render();
+  }catch(e){
+    console.error(e);
+    alert('Não foi possível salvar a despesa: ' + (e.message || 'erro desconhecido'));
+  }
+}
+
+function dataURLtoBlob(dataUrl){
+  const [header, base64] = dataUrl.split(',');
+  const mime = header.match(/:(.*?);/)[1];
+  const binary = atob(base64);
+  const arr = new Uint8Array(binary.length);
+  for(let i=0; i<binary.length; i++) arr[i] = binary.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+function compressImage(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Falha ao ler arquivo'));
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Falha ao carregar imagem'));
+      img.onload = () => {
+        const MAX_DIM = 1100;
+        let { width, height } = img;
+        if(width > height && width > MAX_DIM){ height = Math.round(height * (MAX_DIM/width)); width = MAX_DIM; }
+        else if(height > MAX_DIM){ width = Math.round(width * (MAX_DIM/height)); height = MAX_DIM; }
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0,0,width,height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function viewComprovante(url){
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.id = 'lightbox-overlay';
+  overlay.innerHTML = `<div style="max-width:90vw; max-height:90vh; text-align:center; margin:auto;">
+    <img src="${url}" style="max-width:90vw; max-height:82vh; border-radius:6px; box-shadow:0 10px 40px rgba(0,0,0,0.5);"><br>
+    <button class="btn-ghost" style="margin-top:14px; background:#fff;" onclick="document.getElementById('lightbox-overlay').remove()">Fechar</button>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.remove(); });
+}
+
+async function editAdiantamento(tripId){
+  const t = state.trips.find(x => x.id === tripId);
+  if(!t) return;
+  const val = prompt('Valor do adiantamento recebido pelo colaborador (R$):', Number(t.adiantamento||0).toFixed(2));
+  if(val === null) return;
+  const num = parseFloat(val.replace(',', '.'));
+  if(isNaN(num) || num < 0){ alert('Digite um valor numérico válido.'); return; }
+  try{
+    const { error } = await sb.from('trips').update({ adiantamento: num }).eq('id', tripId);
+    if(error) throw error;
+    t.adiantamento = num;
+    render();
+  }catch(e){
+    alert('Não foi possível atualizar o adiantamento: ' + (e.message || 'erro desconhecido'));
+  }
+}
+
+function closeModal(){
+  const overlay = document.getElementById('modal-overlay');
+  if(overlay) overlay.remove();
+}
+
+async function deleteExpense(id){
+  if(!confirm('Excluir esta despesa?')) return;
+  const exp = state.expenses.find(e => e.id === id);
+  try{
+    const { error } = await sb.from('expenses').delete().eq('id', id);
+    if(error) throw error;
+    state.expenses = state.expenses.filter(e => e.id !== id);
+    render();
+    if(exp && exp.comprovantePath){
+      try{ await sb.storage.from('comprovantes').remove([exp.comprovantePath]); }catch(err){ /* melhor esforço */ }
+    }
+  }catch(e){
+    alert('Não foi possível excluir a despesa: ' + (e.message || 'erro desconhecido'));
+  }
+}
+
+async function deleteTrip(id){
+  if(!confirm('Excluir esta viagem e todas as despesas lançadas nela? Essa ação não pode ser desfeita.')) return;
+  const expsToRemove = state.expenses.filter(e => e.tripId === id);
+  try{
+    const { error } = await sb.from('trips').delete().eq('id', id);
+    if(error) throw error;
+    state.trips = state.trips.filter(t => t.id !== id);
+    state.expenses = state.expenses.filter(e => e.tripId !== id);
+    view = {mode:'list', tripId:null};
+    render();
+    const paths = expsToRemove.filter(e => e.comprovantePath).map(e => e.comprovantePath);
+    if(paths.length){
+      try{ await sb.storage.from('comprovantes').remove(paths); }catch(err){ /* melhor esforço */ }
+    }
+  }catch(e){
+    alert('Não foi possível excluir a viagem: ' + (e.message || 'erro desconhecido'));
+  }
+}
+
+function exportTripCSV(tripId){
+  const t = state.trips.find(x => x.id === tripId);
+  const exps = tripExpenses(tripId).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+  let csv = 'Data,Colaborador,Categoria,Descricao,Forma de Pagamento,Pago por,Possui Comprovante,Valor\n';
+  exps.forEach(e => {
+    const pagador = e.pagador === 'empresa' ? 'Empresa' : 'Colaborador';
+    const comprovante = e.temComprovante ? 'Sim' : 'Não';
+    csv += `${fmtDate(e.data)},"${(e.colaborador||'').replace(/"/g,'')}","${(e.categoria||'').replace(/"/g,'')}","${(e.descricao||'').replace(/"/g,'')}","${(e.formaPagamento||'').replace(/"/g,'')}",${pagador},${comprovante},${Number(e.valor).toFixed(2)}\n`;
+  });
+  const adiantamento = Number(t.adiantamento||0);
+  const gastoColaborador = exps.filter(e => e.pagador !== 'empresa').reduce((s,e) => s + Number(e.valor||0), 0);
+  const diff = adiantamento - gastoColaborador;
+  csv += `\nTotal geral,,,,,,,${tripSpent(tripId).toFixed(2)}\n`;
+  csv += `Orcamento,,,,,,,${Number(t.orcamento||0).toFixed(2)}\n`;
+  csv += `\nAdiantamento recebido,,,,,,,${adiantamento.toFixed(2)}\n`;
+  csv += `Gasto com recurso do colaborador,,,,,,,${gastoColaborador.toFixed(2)}\n`;
+  csv += `${diff > 0 ? 'Colaborador deve devolver' : diff < 0 ? 'Empresa deve ressarcir' : 'Contas fechadas'},,,,,,,${Math.abs(diff).toFixed(2)}\n`;
+
+  const blob = new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `gastos_${(t.destino||'viagem').replace(/[^a-z0-9]/gi,'_')}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+loadData();
+</script>
+</body>
+</html>
